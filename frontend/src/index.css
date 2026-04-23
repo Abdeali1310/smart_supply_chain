@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:wght@400;600&family=DM+Sans:wght@400;500&display=swap');
+
+@theme {
+  --font-display: 'Fraunces', serif;
+  --font-mono: 'DM Mono', monospace;
+  --font-sans: 'DM Sans', sans-serif;
+
+  --color-forest: #1a3a2a;
+  --color-forest-mid: #2d5a40;
+  --color-forest-light: #e8f4ee;
+
+  --color-leaf: #3d8a5c;
+  --color-leaf-light: #a8d5b5;
+
+  --color-bark: #7c5c3a;
+
+  --color-stone: #f5f3ef;
+  --color-stone-dark: #e8e4dc;
+
+  --color-ink: #1c1c1c;
+  --color-ink-mid: #5a5a5a;
+  --color-ink-light: #9a9a9a;
+}
+
+@layer base {
+  body {
+    @apply bg-stone font-sans text-ink antialiased;
+  }
+}
+
+@layer utilities {
+  .animate-fade-up {
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .animate-fade-up-delay-1 {
+    animation: fadeUp 0.5s ease 0.1s both;
+  }
+
+  .animate-fade-up-delay-2 {
+    animation: fadeUp 0.5s ease 0.2s both;
+  }
+
+  .animate-fade-up-delay-3 {
+    animation: fadeUp 0.5s ease 0.3s both;
+  }
+
+  .animate-fade-up-delay-4 {
+    animation: fadeUp 0.5s ease 0.4s both;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

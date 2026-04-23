@@ -31,7 +31,7 @@ Thumbs.db
 # IDE files
 .vscode/
 .idea/
-
+project_context.md
 # Misc
 dist/
 build/

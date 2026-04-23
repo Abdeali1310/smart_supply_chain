@@ -1,9 +1,20 @@
 from fastapi import FastAPI
 from web3 import Web3
 import json
+from dotenv import load_dotenv
+from fastapi.middleware.cors import CORSMiddleware
+import os
 
+load_dotenv()
 app = FastAPI()
-
+origins = os.getenv("FRONTEND_URLS")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 # 🔹 Connect to Sepolia
 RPC_URL = "https://eth-sepolia.g.alchemy.com/v2/PHKuI6nVNd93HNasK3YRK"   # same as Hardhat
 w3 = Web3(Web3.HTTPProvider(RPC_URL))
