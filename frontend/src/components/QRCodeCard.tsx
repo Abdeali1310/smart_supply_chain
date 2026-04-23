@@ -5,23 +5,23 @@ interface Props {
 }
 
 export default function QRCodeCard({ batchId }: Props) {
-    const url = `https://multitude-handprint-appraiser.ngrok-free.dev/batch/${batchId}`;
+    // Use dynamic origin for QR code URL
+    const baseUrl = typeof window !== "undefined" 
+        ? window.location.origin 
+        : "http://localhost:5173";
+    const url = `${baseUrl}/batch/${batchId}`;
+
     return (
-        <div
-            style={{
-                border: "1px solid #333",
-                padding: "20px",
-                borderRadius: "12px",
-                marginTop: "20px",
-                textAlign: "center",
-                background: "#111",
-            }}
-        >
-            <h3>📱 Scan to Track</h3>
-
-            <QRCodeCanvas value={url} size={180} />
-
-            <p style={{ fontSize: "12px", marginTop: "10px", color: "#888" }}>
+        <div className="bg-ink rounded-2xl p-6">
+            <h3 className="font-display text-lg text-white mb-4">📱 Scan to Track</h3>
+            
+            <div className="flex justify-center mb-4">
+                <div className="bg-white p-3 rounded-xl">
+                    <QRCodeCanvas value={url} size={160} />
+                </div>
+            </div>
+            
+            <p className="text-xs text-stone-400 font-mono break-all">
                 {url}
             </p>
         </div>
