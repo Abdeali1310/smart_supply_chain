@@ -11,7 +11,7 @@ module.exports = {
         process.env.PRIVATE_KEY_3,
         process.env.PRIVATE_KEY_4,
         process.env.PRIVATE_KEY_5
-      ],
-    },
-  },
+      ]
+    }
+  }
 };

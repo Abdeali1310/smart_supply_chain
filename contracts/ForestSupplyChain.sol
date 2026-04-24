@@ -4,7 +4,11 @@ pragma solidity ^0.8.0;
 contract ForestSupplyChain {
 
     // ─── Roles ───────────────────────────────────────────────
-    enum Role { NONE, HARVESTER, DEPOT, TRADER, PROCESSOR, AUTHORITY }
+    enum Role { NONE, HARVESTER, DEPOT, TRADER, PROCESSOR, WHOLESALER, EXPORTER, AUTHORITY }
+
+    // ─── Stage tracking ───────────────────────────────────────
+    // 0=harvested, 1=depot, 2=trader, 3=processor, 4=wholesaler, 5=exporter
+    string[6] public stageNames = ["HARVESTED", "DEPOT", "TRADER", "PROCESSOR", "WHOLESALER", "EXPORTER"];
 
     // ─── Data structures ─────────────────────────────────────
     struct Batch {
@@ -14,7 +18,7 @@ contract ForestSupplyChain {
         string permitId;       // forest dept permit number
         string gpsLocation;    // "lat,lng" at harvest point
         address currentOwner;
-        uint8 stage;           // 0=harvested 1=depot 2=trader 3=processor
+        uint8 stage;           // 0=harvested, 1=depot, 2=trader, 3=processor, 4=wholesaler, 5=exporter
         bool exists;
     }
 
@@ -175,6 +179,68 @@ contract ForestSupplyChain {
         }));
 
         emit BatchTransferred(batchId, "TRADER", "PROCESSOR", msg.sender);
+    }
+
+    // ─── Step 4: Processor sends to wholesaler ───────────────
+    function sendToWholesaler(
+        string memory batchId,
+        address wholesalerAddress,
+        uint quantityReceived
+    ) public
+      onlyRole(Role.PROCESSOR)
+      batchExists(batchId)
+      onlyBatchOwner(batchId)
+    {
+        require(roles[wholesalerAddress] == Role.WHOLESALER, "Target must be wholesaler");
+        require(quantityReceived > 0, "Quantity must be > 0");
+
+        bool anomaly = quantityReceived < (batches[batchId].quantity * 95 / 100);
+
+        batches[batchId].currentOwner = wholesalerAddress;
+        batches[batchId].quantity = quantityReceived;
+        batches[batchId].stage = 4;
+
+        batchHistory[batchId].push(Record({
+            batchId: batchId,
+            fromStage: anomaly ? "PROCESSOR[ANOMALY]" : "PROCESSOR",
+            toStage: "WHOLESALER",
+            quantity: quantityReceived,
+            timestamp: block.timestamp,
+            actor: msg.sender
+        }));
+
+        emit BatchTransferred(batchId, "PROCESSOR", "WHOLESALER", msg.sender);
+    }
+
+    // ─── Step 5: Wholesaler sends to exporter (final stage) ───
+    function sendToExporter(
+        string memory batchId,
+        address exporterAddress,
+        uint quantityReceived
+    ) public
+      onlyRole(Role.WHOLESALER)
+      batchExists(batchId)
+      onlyBatchOwner(batchId)
+    {
+        require(roles[exporterAddress] == Role.EXPORTER, "Target must be exporter");
+        require(quantityReceived > 0, "Quantity must be > 0");
+
+        bool anomaly = quantityReceived < (batches[batchId].quantity * 95 / 100);
+
+        batches[batchId].currentOwner = exporterAddress;
+        batches[batchId].quantity = quantityReceived;
+        batches[batchId].stage = 5;  // Final stage
+
+        batchHistory[batchId].push(Record({
+            batchId: batchId,
+            fromStage: anomaly ? "WHOLESALER[ANOMALY]" : "WHOLESALER",
+            toStage: "EXPORTER",
+            quantity: quantityReceived,
+            timestamp: block.timestamp,
+            actor: msg.sender
+        }));
+
+        emit BatchTransferred(batchId, "WHOLESALER", "EXPORTER", msg.sender);
     }
 
     // ─── View functions (free, no gas) ───────────────────────
