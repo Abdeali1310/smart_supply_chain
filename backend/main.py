@@ -53,12 +53,25 @@ def init_db():
     
     # Role hierarchy table
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS role_hierarchy (
-            role TEXT PRIMARY KEY,
-            level INTEGER NOT NULL
-        )
+    CREATE TABLE IF NOT EXISTS role_hierarchy (
+        role TEXT PRIMARY KEY,
+        level INTEGER NOT NULL
+    )
     """)
-    
+
+    # Depots table - registered depot addresses for dropdown (no firebase_uid needed)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS depots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        wallet_address TEXT UNIQUE NOT NULL,
+        location TEXT,
+        contact_info TEXT,
+        is_active BOOLEAN DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+
     # Insert role hierarchy if not exists
     roles = [
         ('NONE', 0),
@@ -512,7 +525,7 @@ def get_wallet_link_status(firebase_uid: str):
     
     # Get user's stored wallet
     cursor.execute(
-        "SELECT wallet_address, role, created_at FROM user_wallets WHERE firebase_uid = ?",
+        "SELECT wallet_address, role, username, created_at FROM user_wallets WHERE firebase_uid = ?",
         (firebase_uid,)
     )
     row = cursor.fetchone()
@@ -523,9 +536,10 @@ def get_wallet_link_status(firebase_uid: str):
             "linked": True,
             "walletAddress": row["wallet_address"],
             "role": row["role"],
+            "username": row["username"] or "",
             "createdAt": row["created_at"]
         }
-    return {"linked": False, "walletAddress": None, "role": None}
+    return {"linked": False, "walletAddress": None, "role": None, "username": ""}
 
 @app.get("/api/wallet/check-address/{wallet_address}")
 def check_wallet_address(wallet_address: str):
@@ -613,18 +627,19 @@ def get_user_role(firebase_uid: str):
     cursor = conn.cursor()
     
     cursor.execute(
-        "SELECT wallet_address, role FROM user_wallets WHERE firebase_uid = ?",
+        "SELECT wallet_address, role, username FROM user_wallets WHERE firebase_uid = ?",
         (firebase_uid,)
     )
     row = cursor.fetchone()
     conn.close()
     
     if not row:
-        return {"role": "NONE", "walletAddress": None}
+        return {"role": "NONE", "walletAddress": None, "username": None}
     
     return {
         "role": row["role"],
-        "walletAddress": row["wallet_address"]
+        "walletAddress": row["wallet_address"],
+        "username": row["username"]
     }
 
 @app.get("/api/check-permission/{firebase_uid}")
@@ -707,7 +722,7 @@ def list_users(admin_api_key: str = Header(alias="x-admin-api-key")):
     cursor = conn.cursor()
     
     cursor.execute("""
-        SELECT firebase_uid, wallet_address, role, created_at, updated_at
+        SELECT firebase_uid, username, wallet_address, role, created_at, updated_at
         FROM user_wallets
         ORDER BY created_at DESC
     """)
@@ -717,6 +732,7 @@ def list_users(admin_api_key: str = Header(alias="x-admin-api-key")):
     users = [
         {
             "firebaseUid": row["firebase_uid"],
+            "username": row["username"] or "",
             "walletAddress": row["wallet_address"],
             "role": row["role"],
             "createdAt": row["created_at"],
@@ -739,37 +755,34 @@ def list_roles():
     
     return {
         "roles": [
-            {"name": row["role"], "level": row["level"]}
-            for row in rows
-        ]
-    }
-    """Transfer batch from WHOLESALER to EXPORTER (final stage)"""
-    try:
-        batch_id = data.get("batchId")
-        exporter_address = data.get("exporterAddress")
-        quantity = data.get("quantity")
-        private_key = data.get("privateKey")
-        
-        if not all([batch_id, exporter_address, quantity, private_key]):
-            raise HTTPException(status_code=400, detail="Missing required fields")
-        
-        account = w3.eth.account.from_key(private_key)
-        
-        tx = contract.functions.sendToExporter(
-            batch_id,
-            Web3.to_checksum_address(exporter_address),
-            quantity
-        ).build_transaction({
-            "from": account.address,
-            "nonce": w3.eth.get_transaction_count(account.address),
-            "gas": 200000,
-            "gasPrice": w3.eth.gas_price
-        })
-        
-        signed_tx = account.sign_transaction(tx)
-        tx_hash = w3.eth.send_raw_transaction(signed_tx.raw_transaction)
-        
-        return {"txHash": w3.to_hex(tx_hash), "status": "pending"}
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        {"name": row["role"], "level": row["level"]}
+        for row in rows
+    ]
+}
+
+@app.get("/api/depots")
+def get_registered_depots():
+    """Get all registered depots with their wallet addresses"""
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    cursor.execute("""
+        SELECT firebase_uid, username, wallet_address, created_at
+        FROM user_wallets
+        WHERE role = 'DEPOT'
+        ORDER BY created_at DESC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+    
+    depots = [
+        {
+            "firebaseUid": row["firebase_uid"],
+            "username": row["username"] or f"Depot {i+1}",
+            "walletAddress": row["wallet_address"],
+            "createdAt": row["created_at"]
+        }
+        for i, row in enumerate(rows)
+    ]
+    
+    return {"depots": depots}

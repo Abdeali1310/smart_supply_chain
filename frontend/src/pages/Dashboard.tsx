@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import BatchCreationForm from "../components/BatchCreationForm";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8001";
 
@@ -165,13 +166,23 @@ export default function Dashboard() {
 
       {/* Role-based Action Buttons */}
       <div className="mb-6 flex flex-wrap gap-4">
-        {/* All roles can create batches */}
-        {walletAddress && role !== "NONE" && role && (
+        {/* HARVESTER can create new batches */}
+        {walletAddress && role === "HARVESTER" && (
           <button
             onClick={() => setShowTransferForm(!showTransferForm)}
             className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
           >
-            Create Batch / Transfer
+            {showTransferForm ? "Hide Form" : "Create New Batch"}
+          </button>
+        )}
+
+        {/* DEPOT and above can transfer batches */}
+        {walletAddress && role && role !== "NONE" && role !== "HARVESTER" && (
+          <button
+            onClick={() => setShowTransferForm(!showTransferForm)}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            {showTransferForm ? "Hide Form" : "Transfer Batch"}
           </button>
         )}
 
@@ -200,7 +211,22 @@ export default function Dashboard() {
         )}
       </div>
 
-      {showTransferForm && (
+      {/* Show Batch Creation Form for HARVESTERS */}
+      {showTransferForm && role === "HARVESTER" && (
+        <div className="mb-8">
+          <BatchCreationForm
+            onSuccess={() => {
+              setTxHash(null);
+              setShowTransferForm(false);
+              fetchBatches();
+            }}
+            onCancel={() => setShowTransferForm(false)}
+          />
+        </div>
+      )}
+
+      {/* Show Transfer Form for other roles */}
+      {showTransferForm && role !== "HARVESTER" && (
         <div className="mb-8 bg-white p-6 rounded-lg shadow-md">
           <h3 className="text-xl font-semibold mb-4">New Batch Transfer</h3>
           <form onSubmit={handleTransfer} className="space-y-4">

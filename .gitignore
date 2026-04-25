@@ -17,17 +17,21 @@ cache/
 # Coverage reports
 coverage/
 coverage.json
-
+PROGRESS.md
 # Logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+
+update_harvestor.py
+ROLE_SETUP_GUIDE.md
 # OS files
 .DS_Store
 Thumbs.db
-
+assignAllRoles.js
+insertUsers.js
 # IDE files
 .vscode/
 .idea/

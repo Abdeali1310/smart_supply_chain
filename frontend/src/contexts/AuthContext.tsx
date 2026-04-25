@@ -8,6 +8,7 @@ interface AuthContextType {
   loading: boolean;
   role: string;
   walletAddress: string | null;
+  username: string | null;
   isRoleLoading: boolean;
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
@@ -23,6 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<string>("NONE");
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
+  const [username, setUsername] = useState<string | null>(null);
   const [isRoleLoading, setIsRoleLoading] = useState(false);
 
   const fetchUserRole = async (uid: string) => {
@@ -33,11 +35,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const data = await response.json();
         setRole(data.role || "NONE");
         setWalletAddress(data.walletAddress || null);
+        setUsername(data.username || null);
       }
     } catch (error) {
       console.error("Error fetching user role:", error);
       setRole("NONE");
       setWalletAddress(null);
+      setUsername(null);
     } finally {
       setIsRoleLoading(false);
     }
@@ -52,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setRole("NONE");
         setWalletAddress(null);
+        setUsername(null);
       }
     });
     return () => unsubscribe();
@@ -70,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await signOut(auth);
       setRole("NONE");
       setWalletAddress(null);
+      setUsername(null);
     } catch (error) {
       console.error("Error signing out:", error);
     }
@@ -88,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         role,
         walletAddress,
+        username,
         isRoleLoading,
         signInWithGoogle,
         logout,
