@@ -47,13 +47,6 @@ export default function BatchCreationForm({ onSuccess, onCancel }: BatchCreation
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
-  const [showPrivateKeyModal, setShowPrivateKeyModal] = useState(false);
-  const [privateKey, setPrivateKey] = useState("");
-
-  // Fetch registered depots when component mounts
-  useEffect(() => {
-    fetchDepots();
-  }, []);
 
   const fetchDepots = async () => {
     try {
@@ -70,6 +63,11 @@ export default function BatchCreationForm({ onSuccess, onCancel }: BatchCreation
       setDepotsLoading(false);
     }
   };
+
+  // Fetch registered depots when component mounts
+  useEffect(() => {
+    fetchDepots();
+  }, []);
 
   const generateBatchId = () => {
     const timestamp = Date.now().toString(36).toUpperCase();
@@ -108,16 +106,7 @@ export default function BatchCreationForm({ onSuccess, onCancel }: BatchCreation
       return;
     }
 
-    // Show private key modal for signing
-    setShowPrivateKeyModal(true);
-  };
-
-  const handleCreateWithKey = async () => {
-    if (!privateKey) {
-      setError("Private key is required to sign the transaction");
-      return;
-    }
-
+    // Create batch directly (backend uses HARVESTER private key from env)
     setLoading(true);
     setError(null);
 
@@ -133,7 +122,7 @@ export default function BatchCreationForm({ onSuccess, onCancel }: BatchCreation
           permit_id: formData.permitId,
           gps_location: formData.gpsLocation,
           depot_address: formData.depotAddress,
-          private_key: privateKey,
+          private_key: "",  // Backend uses env key
         }),
       });
 
@@ -141,8 +130,6 @@ export default function BatchCreationForm({ onSuccess, onCancel }: BatchCreation
 
       if (response.ok && result.txHash) {
         setTxHash(result.txHash);
-        setShowPrivateKeyModal(false);
-        setPrivateKey("");
         // Reset form
         setFormData({
           batchId: "",
@@ -351,43 +338,7 @@ export default function BatchCreationForm({ onSuccess, onCancel }: BatchCreation
         </div>
       </form>
 
-      {/* Private Key Modal */}
-      {showPrivateKeyModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full mx-4">
-            <h4 className="text-lg font-semibold mb-4">Sign Transaction</h4>
-            <p className="text-sm text-gray-600 mb-4">
-              Enter your private key to sign the batch creation transaction. 
-              This key is used only for signing and is not stored.
-            </p>
-            <input
-              type="password"
-              value={privateKey}
-              onChange={(e) => setPrivateKey(e.target.value)}
-              placeholder="0x..."
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg mb-4 font-mono text-sm"
-            />
-            <div className="flex gap-4">
-              <button
-                onClick={handleCreateWithKey}
-                disabled={loading || !privateKey}
-                className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
-              >
-                {loading ? "Signing..." : "Sign & Create"}
-              </button>
-              <button
-                onClick={() => {
-                  setShowPrivateKeyModal(false);
-                  setPrivateKey("");
-                }}
-                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
+

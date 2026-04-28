@@ -36,6 +36,8 @@ contract ForestSupplyChain {
     mapping(address => Role) public roles;
     mapping(string => Batch) public batches;
     mapping(string => Record[]) public batchHistory;
+    string[] public allBatchIds;
+    mapping(string => bool) public batchIdExists;
 
     // ─── Events (needed for backend to listen) ───────────────
     event BatchCreated(string batchId, string product, uint quantity, address harvester);
@@ -80,7 +82,7 @@ contract ForestSupplyChain {
     }
 
     // ─── Step 1: Harvester creates batch ─────────────────────
-    // THE FIX: Harvester pushes to a depot address directly.
+    // Harvester pushes to a depot address directly.
     // Ownership transfers to depot immediately on creation.
     function createBatch(
         string memory batchId,
@@ -104,6 +106,11 @@ contract ForestSupplyChain {
             stage: 1,
             exists: true
         });
+        
+        if (!batchIdExists[batchId]) {
+            allBatchIds.push(batchId);
+            batchIdExists[batchId] = true;
+        }
 
         batchHistory[batchId].push(Record({
             batchId: batchId,
@@ -128,8 +135,10 @@ contract ForestSupplyChain {
       batchExists(batchId)
       onlyBatchOwner(batchId)
     {
+        require(batches[batchId].stage == 1, "Batch must be at DEPOT stage");
         require(roles[traderAddress] == Role.TRADER, "Target must be a trader");
         require(quantityReceived > 0, "Quantity must be > 0");
+        require(quantityReceived <= batches[batchId].quantity, "Cannot exceed batch quantity");
 
         // Flag anomaly if >5% loss in transit
         bool anomaly = quantityReceived < (batches[batchId].quantity * 95 / 100);
@@ -160,8 +169,10 @@ contract ForestSupplyChain {
       batchExists(batchId)
       onlyBatchOwner(batchId)
     {
+        require(batches[batchId].stage == 2, "Batch must be at TRADER stage");
         require(roles[processorAddress] == Role.PROCESSOR, "Target must be processor");
         require(quantityReceived > 0, "Quantity must be > 0");
+        require(quantityReceived <= batches[batchId].quantity, "Cannot exceed batch quantity");
 
         bool anomaly = quantityReceived < (batches[batchId].quantity * 95 / 100);
 
@@ -191,8 +202,10 @@ contract ForestSupplyChain {
       batchExists(batchId)
       onlyBatchOwner(batchId)
     {
+        require(batches[batchId].stage == 3, "Batch must be at PROCESSOR stage");
         require(roles[wholesalerAddress] == Role.WHOLESALER, "Target must be wholesaler");
         require(quantityReceived > 0, "Quantity must be > 0");
+        require(quantityReceived <= batches[batchId].quantity, "Cannot exceed batch quantity");
 
         bool anomaly = quantityReceived < (batches[batchId].quantity * 95 / 100);
 
@@ -222,8 +235,10 @@ contract ForestSupplyChain {
       batchExists(batchId)
       onlyBatchOwner(batchId)
     {
+        require(batches[batchId].stage == 4, "Batch must be at WHOLESALER stage");
         require(roles[exporterAddress] == Role.EXPORTER, "Target must be exporter");
         require(quantityReceived > 0, "Quantity must be > 0");
+        require(quantityReceived <= batches[batchId].quantity, "Cannot exceed batch quantity");
 
         bool anomaly = quantityReceived < (batches[batchId].quantity * 95 / 100);
 
@@ -258,5 +273,33 @@ contract ForestSupplyChain {
 
     function getMyRole() public view returns (Role) {
         return roles[msg.sender];
+    }
+
+    // ─── Dashboard view functions ────────────────────────────
+    function getAllBatches() public view returns (string[] memory) {
+        return allBatchIds;
+    }
+
+    function getBatchesForOwner(address ownerAddress) public view returns (Batch[] memory) {
+        uint count = 0;
+        for (uint i = 0; i < allBatchIds.length; i++) {
+            if (batches[allBatchIds[i]].currentOwner == ownerAddress) {
+                count++;
+            }
+        }
+        
+        Batch[] memory result = new Batch[](count);
+        uint index = 0;
+        for (uint i = 0; i < allBatchIds.length; i++) {
+            if (batches[allBatchIds[i]].currentOwner == ownerAddress) {
+                result[index] = batches[allBatchIds[i]];
+                index++;
+            }
+        }
+        return result;
+    }
+
+    function getBatchesForCurrentUser() public view returns (Batch[] memory) {
+        return getBatchesForOwner(msg.sender);
     }
 }
